@@ -94,6 +94,7 @@ open as XenForo templates: HTML, LESS or CSS with the template syntax on top.</p
         <completion.contributor language="PHP" implementationClass="nt.xenforo.php.XfExtensionCompletionFilter" order="first"/>
         <completion.contributor language="PHP" implementationClass="nt.xenforo.php.XfPhpCompletionContributor"/>
         <completion.contributor language="PHP" implementationClass="nt.xenforo.php.XfEntityStringCompletionContributor"/>
+        <completion.contributor language="PHP" implementationClass="nt.xenforo.php.XfEntityValueCompletionContributor"/>
         <psi.referenceContributor language="PHP" implementation="nt.xenforo.php.XfEntityStringReferenceContributor"/>
         <psi.referenceContributor language="PHP" implementation="nt.xenforo.php.XfShortNameReferenceContributor"/>
         <completion.contributor language="PHP" implementationClass="nt.xenforo.php.XfShortNameCompletionContributor"/>

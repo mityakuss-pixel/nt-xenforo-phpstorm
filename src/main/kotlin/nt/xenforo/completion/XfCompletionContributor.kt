@@ -61,6 +61,7 @@ class XfCompletionContributor : CompletionContributor(), DumbAware {
         extend(CompletionType.BASIC, psiElement(XfTypes.VARIABLE), VariableProvider())
         extend(CompletionType.BASIC, psiElement(XfTypes.ATTR_TEXT).withParent(XfAttributeValue::class.java), XfNameCompletionProvider())
         extend(CompletionType.BASIC, psiElement(XfTypes.STRING).withParent(XfStringExpr::class.java), XfNameCompletionProvider())
+        extend(CompletionType.BASIC, psiElement(XfTypes.STRING).withParent(XfStringExpr::class.java), XfColumnValueCompletionProvider())
     }
 }
 

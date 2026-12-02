@@ -95,7 +95,7 @@ object XfEntityStrings {
         return types + types.filter { it !in NOT_ARRAY_ELEMENT }.map { ARRAY_PREFIX + it }
     }
 
-    private fun entityOf(project: Project, expression: PsiElement?, depth: Int): String? {
+    fun entityOf(project: Project, expression: PsiElement?, depth: Int = 0): String? {
         if (expression == null || depth > CHAIN_LIMIT) return null
         val types = (expression as? PhpTypedElement)?.type?.global(project)?.types.orEmpty().filter { it.startsWith("\\") && !it.endsWith("[]") }
         for (type in types) {

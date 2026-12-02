@@ -12,6 +12,6 @@ import nt.xenforo.reference.XfNameSlots
 class XfCompletionConfidence : CompletionConfidence() {
     override fun shouldSkipAutopopup(editor: Editor, contextElement: PsiElement, psiFile: PsiFile, offset: Int): ThreeState {
         val host = PsiTreeUtil.getParentOfType(contextElement, XfReferenceHost::class.java, false) ?: return ThreeState.UNSURE
-        return if (XfNameSlots.of(host).isNotEmpty()) ThreeState.NO else ThreeState.UNSURE
+        return if (XfNameSlots.of(host).isNotEmpty() || XfColumnValues.of(host) != null) ThreeState.NO else ThreeState.UNSURE
     }
 }

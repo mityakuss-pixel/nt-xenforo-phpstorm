@@ -29,10 +29,18 @@ private const val FINDER_BASE = "\\XF\\Mvc\\Entity\\Finder"
 private const val SEPARATOR = '\\'
 private const val CLASS_CONSTANT = "class"
 private const val HIERARCHY_LIMIT = 30
+private const val ALLOWED_VALUES = "allowedValues"
 
 enum class XfEntityFieldKind { COLUMN, GETTER, RELATION }
 
-data class XfEntityField(val name: String, val kind: XfEntityFieldKind, val type: String?, val entity: String?, val element: PsiElement)
+data class XfEntityField(
+    val name: String,
+    val kind: XfEntityFieldKind,
+    val type: String?,
+    val entity: String?,
+    val element: PsiElement,
+    val values: List<String> = emptyList(),
+)
 
 private val STRUCTURES = Key.create<CachedValue<ConcurrentHashMap<String, Map<String, XfEntityField>>>>("nt.xenforo.entityStructures")
 
@@ -71,6 +79,19 @@ object XfEntityStructures {
 
     fun isFinder(project: Project, fqn: String): Boolean = isSubclass(project, fqn, FINDER_BASE)
 
+    fun field(project: Project, entity: String, name: String): XfEntityField? {
+        if (DumbService.isDumb(project)) return null
+        val extensions = XfClassExtensions.all(project)
+        val index = PhpIndex.getInstance(project)
+        var current: String? = normalize(entity)
+        var depth = 0
+        while (current != null && current != ENTITY_BASE && depth++ < HIERARCHY_LIMIT) {
+            of(project, current)[name]?.let { return it }
+            current = extensions[current.trimStart(SEPARATOR)]?.let(::normalize) ?: index.getClassesByFQN(current).firstOrNull()?.superFQN
+        }
+        return null
+    }
+
     fun classValue(element: PsiElement?): String? = when (element) {
         is StringLiteralExpression -> element.contents.takeIf { it.isNotEmpty() }?.let { shortName(it) ?: normalize(it) }
         is ClassConstantReference -> if (element.name == CLASS_CONSTANT) (element.classReference as? ClassReference)?.fqn else null
@@ -94,6 +115,7 @@ object XfEntityStructures {
         val classes = (listOf(entity) + extensions.map { SEPARATOR + it }).flatMap { index.getClassesByFQN(it) }
         val methods = classes.mapNotNull { it.findOwnMethodByName(STRUCTURE_METHOD) } + listenerMethods(project, base)
         val result = LinkedHashMap<String, XfEntityField>()
+        val addedValues = LinkedHashMap<String, List<String>>()
         for (method in methods) {
             for (assignment in PsiTreeUtil.findChildrenOfType(method, AssignmentExpression::class.java)) {
                 when (val target = assignment.variable) {
@@ -106,12 +128,20 @@ object XfEntityStructures {
                         }
                     }
                     is ArrayAccessExpression -> {
+                        val changed = XfAllowedValues.changedColumn(target)
+                        if (changed != null) {
+                            addedValues.merge(changed, XfAllowedValues.assigned(assignment.value)) { before, after -> before + after }
+                            continue
+                        }
                         val kind = kind((target.value as? FieldReference)?.name) ?: continue
                         val key = target.index?.value as? StringLiteralExpression ?: continue
                         add(result, field(key, kind, assignment.value))
                     }
                 }
             }
+        }
+        for ((name, values) in addedValues) {
+            result.computeIfPresent(name) { _, field -> field.copy(values = (field.values + values).distinct()) }
         }
         return result
     }
@@ -145,7 +175,7 @@ object XfEntityStructures {
         return when (kind) {
             XfEntityFieldKind.COLUMN -> {
                 val type = (options["type"] as? ClassConstantReference)?.name?.let { COLUMN_TYPES[it] }
-                XfEntityField(key.contents, kind, type, null, key)
+                XfEntityField(key.contents, kind, type, null, key, XfAllowedValues.of(options[ALLOWED_VALUES]))
             }
             XfEntityFieldKind.RELATION -> XfEntityField(key.contents, kind, null, classValue(options["entity"]), key)
             XfEntityFieldKind.GETTER -> XfEntityField(key.contents, kind, null, null, key)
